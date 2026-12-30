@@ -1,0 +1,52 @@
+Framefall License
+
+Copyright (c) 2026 ashteric (https://ashteric.com). All rights reserved.
+
+"Framefall" means the app, its source code, its design and its documentation.
+
+1. What you can do
+
+   - Use Framefall free of charge, for personal or paid work.
+   - Read the source code, and run an unchanged copy of it for your own use.
+
+2. What you can't do without written permission from ashteric
+
+   - Change Framefall, or make or share a changed version of it.
+   - Publish, host, share, sell, rent or lend copies of it.
+   - Use its code or design in something else, or make a new product out of it.
+   - Remove the ashteric or Framefall name, or any copyright notice.
+
+   To ask for permission, write to us: https://ashteric.com/contact/
+
+3. What is never allowed
+
+   - Using Framefall to break the law, or to help someone else break it.
+   - Taking, copying or sending files that you have no right to, such as other
+     people's private files or a company's confidential data.
+   - Using it to get around security or monitoring rules that apply to you, for
+     example at work, without permission from whoever sets them.
+   - Sending malware, or anything else meant to harm people, devices or data.
+
+   You are responsible for the files you send and receive. They go directly from
+   screen to camera, so ashteric never sees them and can't check them.
+
+4. What this license does not limit
+
+   - Rights that the law gives you and that a license can't take away.
+   - What GitHub's Terms of Service let other GitHub users do with a public
+     repository on GitHub, such as viewing and forking it. A fork gives you no
+     further rights to Framefall.
+   - Software and fonts made by others. They keep their own licenses. The Onest
+     font is under the SIL Open Font License; see src/assets/onest-licence.txt.
+
+5. Other terms
+
+   The terms at https://ashteric.com/terms/ also apply. Where they say something
+   different from this license, this license applies. If you break this license,
+   your permission to use Framefall ends.
+
+6. No warranty
+
+   Framefall is provided "as is", without warranty of any kind, express or
+   implied. As far as the law allows, ashteric is not liable for any claim,
+   damage or loss that comes from Framefall or from using it.

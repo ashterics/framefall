@@ -1,0 +1,1341 @@
+---
+import laptop from '../assets/laptop.svg';
+import font from '../assets/onest.woff2?url';
+
+const ICONS = {
+  back: '<path d="M15 5l-7 7 7 7"/>',
+  file: '<path d="M13.5 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8.5z"/><path d="M13.5 3v5.5H19"/>',
+  camera: '<path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><circle cx="12" cy="12" r="3.5"/>',
+  lock: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+  check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+  alert: '<path d="M12 4l9 16H3z"/><path d="M12 10v4.5M12 17v.2"/>',
+  closer: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/><circle cx="12" cy="12" r="1.5"/>',
+  damaged: '<path d="M13.5 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8.5z"/><path d="M9.5 11.5l5 5M14.5 11.5l-5 5"/>',
+  save: '<path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/>',
+};
+const mark =
+  '<rect width="10" height="10" rx="2" fill="#f6b83d"/><rect x="12" width="10" height="10" rx="2" fill="#dd4a4f"/><rect y="12" width="10" height="10" rx="2" fill="#1f8c91"/><rect x="12" y="12" width="10" height="10" rx="2" fill="#d7dfe1"/>';
+const favicon = encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 22 22">${mark}</svg>`);
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="Send an encrypted file from one screen to another device's camera." />
+    <meta name="theme-color" content="#ffffff" />
+    <link rel="icon" href={`data:image/svg+xml,${favicon}`} />
+    <link rel="preload" href={font} as="font" type="font/woff2" crossorigin />
+    <title>Framefall</title>
+  </head>
+  <body>
+    <svg hidden>
+      {Object.entries(ICONS).map(([name, paths]) => <symbol id={`icon-${name}`} viewBox="0 0 24 24" set:html={paths} />)}
+    </svg>
+    <main>
+      <section id="start-screen">
+        <div class="field"><canvas class="mosaic" data-share="0.95" data-fall data-clear=".send-choice" aria-hidden="true"></canvas></div>
+        <p class="brand"><svg viewBox="0 0 22 22" aria-hidden="true" set:html={mark} />Framefall</p>
+        <div class="intro">
+          <h1 tabindex="-1">Send a file from this screen to a camera</h1>
+          <p>
+            Your file is encrypted and never uses a network.{' '}
+            <span class="wide">The other device only needs to see this screen.</span>
+            <span class="narrow">Files can be up to 10 MB.</span>
+          </p>
+          <p id="start-problem" class="note" role="alert" hidden><svg class="icon" aria-hidden="true"><use /></svg><span></span></p>
+        </div>
+        <div class="receive-choice">
+          <p class="wide"><strong>Getting a file instead?</strong><br />Use this device's camera.</p>
+          <button id="choose-receive" class="button" type="button">
+            <svg class="icon" aria-hidden="true"><use href="#icon-camera" /></svg>Receive a file
+          </button>
+        </div>
+        <div class="send-choice">
+          <svg class="icon large wide" aria-hidden="true"><use href="#icon-file" /></svg>
+          <p class="wide"><strong>Drop a file here to send it</strong><br />One file, up to 10 MB</p>
+          <button id="choose-send" class="button" type="button">
+            <svg class="icon narrow" aria-hidden="true"><use href="#icon-file" /></svg>
+            <span class="narrow">Send a file</span><span class="wide">Choose a file</span>
+          </button>
+        </div>
+      </section>
+
+      <section id="send" hidden>
+        <form id="send-form" novalidate>
+          <button id="send-back" class="back" type="button"><svg class="icon" aria-hidden="true"><use href="#icon-back" /></svg>Back</button>
+          <div class="what">
+            <h2 tabindex="-1">Send a file</h2>
+            <div class="file">
+              <canvas id="file-tiles" class="mosaic" data-share="1" data-tiles="36" aria-hidden="true"></canvas>
+              <p><strong id="file-name"></strong><span id="file-size"></span></p>
+              <button id="change" class="text" type="button" aria-label="Change the file">Change</button>
+            </div>
+            <p id="file-problem" class="note" role="alert" hidden><svg class="icon" aria-hidden="true"><use /></svg><span></span></p>
+          </div>
+          <fieldset id="code-boxes">
+            <legend>Code from the other device</legend>
+            <div class="boxes">
+              {
+                [1, 2, 3].map(part => (
+                  <input
+                    id={part === 1 ? 'code' : undefined}
+                    aria-label={`Code, part ${part} of 3`}
+                    aria-describedby="code-note"
+                    type="text"
+                    autocomplete="off"
+                    autocapitalize="characters"
+                    autocorrect="off"
+                    spellcheck="false"
+                  />
+                ))
+              }
+            </div>
+            <p id="code-note" class="note" role="status"><svg class="icon" aria-hidden="true"><use /></svg><span></span></p>
+          </fieldset>
+          <p class="warning">
+            <svg class="icon" aria-hidden="true"><use href="#icon-alert" /></svg>
+            <span><strong>The screen will flash quickly.</strong> This can trigger seizures in people with photosensitive epilepsy.</span>
+          </p>
+          <div class="go">
+            <p id="send-problem" class="note" role="alert" hidden><svg class="icon" aria-hidden="true"><use /></svg><span></span></p>
+            <button id="start" class="button solid" type="submit">Start sending</button>
+          </div>
+        </form>
+        <aside>
+          <canvas class="mosaic" data-share="0.95" data-clear=".phone, aside > ol, aside > h3" aria-hidden="true"></canvas>
+          <h3>On the other device</h3>
+          <ol>
+            <li>Open Framefall and tap Receive a file.</li>
+            <li>Read out the code it shows.</li>
+            <li>Point its camera at this screen.</li>
+          </ol>
+          <div class="phone" aria-hidden="true">
+            <p class="brand"><svg viewBox="0 0 22 22" set:html={mark} />Framefall</p>
+            <div>
+              <p>Your code</p>
+              <p class="chips"><span>••••</span><span>••••</span><span>••••</span></p>
+            </div>
+            <img src={laptop.src} alt="" width="260" height="460" />
+          </div>
+        </aside>
+      </section>
+
+      <section id="playing" hidden>
+        <div class="field">
+          <div id="pattern-area"><canvas id="pattern" role="img" aria-label="A changing pattern of QR codes"></canvas></div>
+          <canvas id="playing-tiles" class="mosaic" data-share="0.95" data-tiles="800" data-clear="#pattern" aria-hidden="true"></canvas>
+        </div>
+        <div class="controls">
+          <h2 tabindex="-1">Point the camera at this pattern</h2>
+          <p>
+            <strong>Stop when the other device says your file is there.</strong><br />
+            <span class="wide">Sending <span id="playing-name"></span>.{' '}</span>
+            <span role="status"><span id="playing-slow" hidden>Slowed down to help the other device.{' '}</span><span id="playing-time"></span></span>
+          </p>
+          <button id="stop" class="button solid" type="button">Stop</button>
+        </div>
+      </section>
+
+      <section id="stopped" hidden>
+        <div class="field"><canvas id="stopped-tiles" class="mosaic" data-share="0.95" data-tiles="800" aria-hidden="true"></canvas></div>
+        <div class="controls">
+          <h2 tabindex="-1" aria-describedby="stopped-text">Sending stopped</h2>
+          <p id="stopped-text">If the other device says your file is there, you are done.</p>
+          <div class="actions">
+            <button id="stopped-done" class="button solid" type="button">Done</button>
+            <button id="resume" class="button" type="button">Continue sending</button>
+          </div>
+          <button id="stopped-change" class="text" type="button">Change the file or code</button>
+        </div>
+      </section>
+
+      <section id="receive" hidden>
+        <div class="side">
+          <button id="receive-back" class="back" type="button"><svg class="icon" aria-hidden="true"><use href="#icon-back" /></svg>Back</button>
+          <h2 id="receive-title" tabindex="-1"></h2>
+          <p id="receive-text"></p>
+          <div id="code-panel">
+            <button id="code-shown" class="chips" type="button" aria-label="Copy the code" disabled><span></span> <span></span> <span></span></button>
+            <p id="code-copy" role="status"></p>
+            <p id="code-private" hidden>
+              <svg class="icon" aria-hidden="true"><use href="#icon-lock" /></svg>Keep it private. Anyone who sees it can open the file.
+            </p>
+          </div>
+          <div id="progress-panel" class="field" hidden>
+            <progress id="progress" max="1" value="0" aria-label="File received"></progress>
+            <canvas id="progress-tiles" class="mosaic" data-share="0" aria-hidden="true"></canvas>
+          </div>
+        </div>
+        <div class="view">
+          <p id="hint" class="note" role="status"><svg class="icon" aria-hidden="true"><use /></svg><span></span></p>
+          <div id="camera-frame"><video id="camera" muted playsinline></video></div>
+        </div>
+      </section>
+
+      <section id="failed" hidden>
+        <canvas class="mosaic" data-share="0" data-clear="#failed .card" aria-hidden="true"></canvas>
+        <div class="card">
+          <svg class="icon large" aria-hidden="true"><use id="failed-icon" /></svg>
+          <h2 id="failed-title" tabindex="-1" aria-describedby="failed-text"></h2>
+          <p id="failed-text"></p>
+          <button id="receive-again" class="button solid" type="button">Try again</button>
+          <button id="failed-back" class="text" type="button">Back to start</button>
+        </div>
+      </section>
+
+      <section id="done" hidden>
+        <div class="field"><canvas class="mosaic" data-share="1" data-fall aria-hidden="true"></canvas></div>
+        <div class="words">
+          <h2 tabindex="-1">Your file is here</h2>
+          <p><strong id="done-name"></strong><br /><span id="done-time"></span></p>
+          <p>You can stop the other device now.</p>
+          <details>
+            <summary>Transfer details</summary>
+            <p id="done-camera"></p>
+          </details>
+          <div class="actions">
+            <a id="save" class="button solid"><svg class="icon" aria-hidden="true"><use href="#icon-save" /></svg>Save file</a>
+            <button id="another" class="button" type="button">Receive another file</button>
+          </div>
+          <button id="done-back" class="text" type="button">Back to start</button>
+        </div>
+      </section>
+    </main>
+    <input id="file" type="file" hidden />
+    <script>
+      import '../lib/app.js';
+    </script>
+  </body>
+</html>
+
+<style is:global>
+  @font-face {
+    font-family: Onest;
+    font-weight: 400 600;
+    font-display: swap;
+    src: url('../assets/onest.woff2') format('woff2');
+  }
+  :root {
+    color-scheme: light;
+    --ink: #12262d;
+    --soft: #53666d;
+    --edge: #93a3a8;
+    --line: #d7dfe1;
+    --panel: #f1f5f5;
+    --white: #fff;
+    --alarm: #a8261d;
+    --good: #0d6b70;
+    --attention: #ffe7ad;
+    --gutter: 1.25rem;
+  }
+  *,
+  ::before,
+  ::after {
+    box-sizing: border-box;
+  }
+  [hidden] {
+    display: none !important;
+  }
+  body {
+    margin: 0;
+    color: var(--ink);
+    background: var(--white);
+    font: 400 1rem/1.5 Onest, 'Helvetica Neue', Arial, sans-serif;
+    -webkit-text-size-adjust: 100%;
+  }
+  h1,
+  h2,
+  h3,
+  p,
+  ol {
+    margin: 0;
+  }
+  h1,
+  h2 {
+    font-size: 1.875rem;
+    font-weight: 500;
+    line-height: 1.15;
+    letter-spacing: -0.025em;
+    text-wrap: balance;
+  }
+  p {
+    text-wrap: pretty;
+  }
+  h1:focus,
+  h2:focus {
+    outline: none;
+  }
+  strong,
+  h3,
+  legend {
+    font-weight: 500;
+  }
+  :focus-visible {
+    outline: 0.1875rem solid var(--ink);
+    outline-offset: 0.1875rem;
+  }
+
+  /* Upright phones first. Sideways phones and laptops follow at the end. */
+  main > section {
+    display: flex;
+    flex-direction: column;
+    width: min(100%, 36rem);
+    min-height: 100dvh;
+    margin: 0 auto;
+    padding: 0.875rem var(--gutter) var(--gutter);
+  }
+  .wide {
+    display: none;
+  }
+
+  /* Shared parts */
+  .icon {
+    flex: none;
+    width: 1.375rem;
+    height: 1.375rem;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.75;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .icon.large {
+    width: 2.5rem;
+    height: 2.5rem;
+  }
+  .field {
+    position: relative;
+    flex: 1 1 0;
+    min-height: 7rem;
+  }
+  .mosaic {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+  .field > .mosaic,
+  #failed > .mosaic {
+    position: absolute;
+    inset: 0;
+  }
+  #start-screen .mosaic,
+  #done .mosaic {
+    --thin: bottom;
+  }
+  button {
+    border: 0;
+    padding: 0;
+    color: inherit;
+    background: none;
+    font: inherit;
+    font-weight: 500;
+    cursor: pointer;
+  }
+  button:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+  .button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.625rem;
+    min-height: 3.5rem;
+    padding: 0.5rem 1.25rem;
+    border: 1px solid var(--edge);
+    border-radius: 0.75rem;
+    background: var(--white);
+    font-size: 1.0625rem;
+    font-weight: 500;
+    line-height: 1.2;
+    text-align: center;
+    text-decoration: none;
+  }
+  .button:hover:enabled {
+    background: var(--panel);
+  }
+  .solid,
+  .solid:hover:enabled {
+    border-color: var(--ink);
+    color: var(--white);
+    background: var(--ink);
+  }
+  .text {
+    align-self: center;
+    min-height: 2.75rem;
+    padding: 0 0.625rem;
+    text-decoration: underline;
+    text-underline-offset: 0.25em;
+  }
+  .back {
+    display: flex;
+    align-items: center;
+    align-self: flex-start;
+    justify-self: start;
+    gap: 0.25rem;
+    min-height: 2.75rem;
+    margin-left: -0.375rem;
+    padding-right: 0.5rem;
+  }
+  .note {
+    display: flex;
+    gap: 0.5rem;
+    line-height: 1.4;
+    color: var(--alarm);
+  }
+  .note[data-icon='check'] {
+    color: var(--good);
+  }
+  .note[data-icon=''] {
+    color: var(--soft);
+  }
+  .note[data-icon=''] .icon {
+    display: none;
+  }
+  .chips {
+    display: flex;
+    gap: 0.5rem;
+  }
+  .chips span {
+    display: flex;
+    flex: 1 1 0;
+    align-items: center;
+    justify-content: center;
+    height: 4.5rem;
+    border-radius: 0.875rem;
+    background: var(--panel);
+    font-size: clamp(1.25rem, 7vw, 1.75rem);
+    font-weight: 500;
+    letter-spacing: 0.06em;
+    text-indent: 0.06em;
+  }
+
+  /* Start */
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 0.625rem;
+    font-size: 1.125rem;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+  }
+  .brand svg {
+    width: 1.375rem;
+    height: 1.375rem;
+  }
+  main > #start-screen {
+    gap: 1.125rem;
+    width: 100%;
+    padding: 0 0 1.5rem;
+  }
+  #start-screen > :not(.field) {
+    width: min(100% - 2 * var(--gutter), 33.5rem);
+    margin: 0 auto;
+  }
+  #start-screen > .field {
+    margin-bottom: 0.625rem;
+  }
+  #start-screen h1 {
+    font-size: 2rem;
+  }
+  .intro p {
+    margin-top: 0.75rem;
+    color: var(--soft);
+    font-size: 1.0625rem;
+  }
+  .intro .note {
+    color: var(--alarm);
+  }
+  .receive-choice {
+    padding-top: 0.5rem;
+  }
+  .receive-choice .button {
+    width: 100%;
+    border-color: var(--ink);
+    color: var(--white);
+    background: var(--ink);
+  }
+  #start-screen > .send-choice {
+    margin-top: -0.5rem;
+  }
+  .send-choice .button {
+    width: 100%;
+  }
+
+  /* Send */
+  form {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 1.25rem;
+  }
+  aside {
+    display: none;
+  }
+  .what h2 {
+    margin: -0.5rem 0 1.25rem;
+  }
+  .file {
+    display: flex;
+    align-items: center;
+    gap: 0.875rem;
+    padding: 0.75rem;
+    border: 1px solid var(--line);
+    border-radius: 1rem;
+  }
+  .file:has(+ .note:not([hidden])) {
+    border-color: var(--alarm);
+  }
+  .file canvas {
+    flex: none;
+    width: 3.5rem;
+    height: 3.5rem;
+  }
+  .file p {
+    flex: 1;
+    min-width: 0;
+  }
+  .file strong {
+    display: -webkit-box;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+    font-size: 1.0625rem;
+    line-height: 1.35;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+  #file-size {
+    color: var(--soft);
+  }
+  .what .note,
+  fieldset .note {
+    margin-top: 0.75rem;
+  }
+  fieldset {
+    min-width: 0;
+    margin: 0.5rem 0 0;
+    padding: 0;
+    border: 0;
+  }
+  legend {
+    padding: 0;
+    font-size: 1.0625rem;
+  }
+  .boxes {
+    display: flex;
+    gap: 0.625rem;
+    margin-top: 0.75rem;
+  }
+  .boxes input {
+    flex: 1 1 0;
+    width: 0;
+    height: 3.875rem;
+    padding: 0;
+    border: 1px solid var(--edge);
+    border-radius: 0.75rem;
+    color: var(--ink);
+    background: var(--white);
+    font: inherit;
+    font-size: clamp(1.25rem, 6.6vw, 1.625rem);
+    font-weight: 500;
+    letter-spacing: 0.08em;
+    text-align: center;
+    text-indent: 0.08em;
+    text-transform: uppercase;
+  }
+  .boxes input:focus {
+    border: 2px solid var(--ink);
+    outline: none;
+  }
+  .boxes input[aria-invalid='true'] {
+    border: 2px solid var(--alarm);
+  }
+  .warning {
+    display: flex;
+    gap: 0.75rem;
+    margin-top: auto;
+    padding: 0.875rem 1rem;
+    border-radius: 0.875rem;
+    background: #fff3d6;
+  }
+  .warning strong {
+    font-weight: 600;
+  }
+  .go {
+    display: grid;
+    gap: 0.75rem;
+  }
+
+  /* Playing and stopped */
+  main > :is(#playing, #stopped) {
+    width: 100%;
+    height: 100dvh;
+    padding: 0;
+  }
+  :is(#playing, #stopped) .mosaic {
+    --thin: bottom;
+  }
+  #playing h2 {
+    display: none;
+  }
+  #pattern-area {
+    display: grid;
+    position: absolute;
+    inset: 0;
+    place-content: center;
+  }
+  #pattern {
+    display: block;
+  }
+  .controls {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.625rem var(--gutter) max(1.25rem, env(safe-area-inset-bottom));
+    line-height: 1.35;
+  }
+  .controls span {
+    color: var(--soft);
+  }
+  .controls .button {
+    flex: none;
+    padding: 0.5rem 1.5rem;
+  }
+  #stopped .controls {
+    flex-direction: column;
+    align-items: stretch;
+    width: min(100%, 36rem);
+    margin: 0 auto;
+  }
+  #stopped-text {
+    color: var(--soft);
+    font-size: 1.0625rem;
+  }
+
+  /* Receive */
+  .side,
+  .view {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+  #receive-title {
+    margin-top: 0.5rem;
+    font-variant-numeric: tabular-nums;
+  }
+  #receive-text {
+    margin: 0.375rem 0 1.25rem;
+    color: var(--soft);
+    font-size: 1.0625rem;
+  }
+  #code-shown {
+    width: 100%;
+    line-height: inherit;
+  }
+  #code-copy {
+    margin: 0.625rem 0 0;
+    color: var(--soft);
+  }
+  #code-private {
+    display: flex;
+    gap: 0.625rem;
+    margin-top: 1rem;
+    color: var(--soft);
+  }
+  #progress {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .side {
+    flex: 1;
+  }
+  .view {
+    gap: 0.75rem;
+    margin-top: 1.25rem;
+  }
+  #hint {
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.75rem 1rem;
+    border-radius: 0.75rem;
+    color: var(--ink);
+    background: var(--attention);
+    line-height: 1.35;
+  }
+  #hint[data-icon='camera'] {
+    background: var(--panel);
+  }
+  #camera-frame {
+    position: relative;
+    align-self: center;
+    width: min(100%, 42dvh);
+    aspect-ratio: 1;
+    overflow: hidden;
+    border-radius: 1rem;
+    background: var(--ink);
+  }
+  #camera {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  /* Failed */
+  main > #failed {
+    position: relative;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    padding: var(--gutter);
+  }
+  .card {
+    display: flex;
+    position: relative;
+    flex-direction: column;
+    align-items: center;
+    width: min(100%, 23.75rem);
+    padding: 2rem 1.75rem 1rem;
+    text-align: center;
+  }
+  .card h2 {
+    margin: 1rem 0 0.5rem;
+    font-size: 1.5rem;
+  }
+  .card p {
+    color: var(--soft);
+    font-size: 1.0625rem;
+  }
+  .card .button {
+    width: 100%;
+    margin: 1.5rem 0 0.375rem;
+  }
+
+  /* Done */
+  main > #done {
+    width: 100%;
+    padding: 0;
+  }
+  #done > .field {
+    flex: 1 1 0;
+    max-height: 24.375rem;
+  }
+  .words {
+    display: flex;
+    flex: 1 0 auto;
+    flex-direction: column;
+    gap: 0.75rem;
+    width: min(100%, 36rem);
+    margin: 0 auto;
+    padding: 1.625rem var(--gutter) 0.625rem;
+  }
+  .words p {
+    color: var(--soft);
+  }
+  #done-name {
+    color: var(--ink);
+    font-size: 1.0625rem;
+    overflow-wrap: anywhere;
+  }
+  summary {
+    min-height: 2.75rem;
+    padding: 0.625rem 0;
+    font-weight: 500;
+    cursor: pointer;
+  }
+  .actions {
+    display: flex;
+    flex-direction: column;
+    gap: 0.625rem;
+    margin-top: auto;
+  }
+  .words .text {
+    margin-top: -0.375rem;
+  }
+
+  /* A phone held sideways */
+  @media (orientation: landscape) and (max-height: 32rem) {
+    main > section {
+      flex-direction: row;
+      gap: 1.75rem;
+      width: 100%;
+      padding-bottom: 0.875rem;
+    }
+    h2 {
+      font-size: 1.75rem;
+    }
+    main > #start-screen {
+      display: grid;
+      grid-template: auto 1fr auto / 1fr 1fr 42%;
+      gap: 0.75rem 0.625rem;
+      padding: 1rem 0 1rem var(--gutter);
+    }
+    #start-screen > :not(.field) {
+      width: auto;
+      margin: 0;
+    }
+    #start-screen .mosaic {
+      --thin: left;
+    }
+    #done .mosaic {
+      --thin: right;
+    }
+    #start-screen > .field {
+      grid-area: 1 / 3 / -1 / 4;
+      margin: -1rem 0 -1rem 1.125rem;
+    }
+    #start-screen > .brand,
+    #start-screen > .intro {
+      grid-column: 1 / 3;
+    }
+    #start-screen h1 {
+      font-size: 1.75rem;
+    }
+    .intro {
+      align-self: center;
+    }
+    .intro p {
+      margin-top: 0.5rem;
+      font-size: 1rem;
+    }
+    .receive-choice {
+      padding: 0;
+    }
+    #start-screen > .send-choice {
+      margin: 0;
+    }
+    #start-screen .button {
+      padding: 0.5rem;
+    }
+
+    form {
+      display: grid;
+      grid-template: auto auto 1fr / 1fr 1fr;
+      gap: 0.5rem 1.75rem;
+    }
+    .what {
+      grid-area: 2 / 1;
+    }
+    .what h2 {
+      margin: 0 0 0.375rem;
+    }
+    fieldset {
+      grid-area: 1 / 2 / 3 / 3;
+      margin-top: 0.625rem;
+    }
+    .warning {
+      grid-area: 3 / 1;
+      align-self: end;
+      padding: 0.625rem 0.875rem;
+      font-size: 0.9375rem;
+      line-height: 1.4;
+    }
+    .go {
+      grid-area: 3 / 2;
+      align-self: end;
+    }
+
+    main > :is(#playing, #stopped) {
+      gap: 0;
+    }
+    :is(#playing, #stopped) .mosaic {
+      --thin: right;
+    }
+    .controls {
+      flex: none;
+      flex-direction: column;
+      align-items: stretch;
+      width: 8.5rem;
+      padding: 1.25rem var(--gutter) 1.25rem 0.875rem;
+    }
+    .controls .button {
+      padding: 0.5rem;
+    }
+    #stopped .controls {
+      width: 20rem;
+      margin: 0;
+    }
+    #playing-slow {
+      display: none;
+    }
+
+    .side {
+      flex: 1 1 0;
+    }
+    #receive-title {
+      margin-top: 0.25rem;
+    }
+    #receive-text {
+      margin: 0.25rem 0 0.875rem;
+      font-size: 1rem;
+    }
+    .chips span {
+      height: 4rem;
+      font-size: 1.375rem;
+    }
+    #code-private {
+      margin-top: 0.75rem;
+    }
+    .view {
+      flex: none;
+      flex-direction: column-reverse;
+      justify-content: flex-end;
+      width: min(60%, (100dvh - 7.25rem) * 16 / 9);
+      margin: 0;
+    }
+    #hint {
+      padding: 0.5rem 0.75rem;
+      font-size: 0.9375rem;
+      line-height: 1.3;
+    }
+    #camera-frame {
+      width: 100%;
+      aspect-ratio: 16 / 9;
+    }
+    #camera {
+      object-fit: contain;
+    }
+
+    .card {
+      padding: 0 1.75rem;
+    }
+    .card h2 {
+      margin-top: 0.5rem;
+    }
+    .card .button {
+      margin: 0.75rem 0 0;
+    }
+
+    main > #done {
+      gap: 0;
+    }
+    #done > .field {
+      flex: none;
+      width: 42%;
+      max-height: none;
+    }
+    .words {
+      flex: 1;
+      gap: 0.375rem;
+      min-width: 0;
+      padding: 0.875rem var(--gutter) 0 1.75rem;
+    }
+    .actions {
+      flex-direction: row;
+    }
+    .actions .button {
+      flex: 1 1 auto;
+      padding: 0.5rem;
+    }
+  }
+
+  /* A laptop */
+  @media (min-width: 52rem) and (min-height: 32.01rem) {
+    :root {
+      --side: clamp(1.25rem, 5vw, 4.5rem);
+      font-size: clamp(100%, 62.5% + min(0.5vw, 0.85vh), 125%);
+    }
+    .wide {
+      display: revert;
+    }
+    .narrow {
+      display: none;
+    }
+    main > section {
+      flex-direction: row;
+      width: 100%;
+      padding: 0;
+    }
+    h2 {
+      font-size: 2.5rem;
+      letter-spacing: -0.035em;
+    }
+
+    main > #start-screen {
+      display: grid;
+      grid-template: auto 1fr auto / minmax(0, 1fr) minmax(0, 1.12fr);
+      gap: 2.5rem 0;
+      padding: 0;
+    }
+    #start-screen > .field,
+    #start-screen > .send-choice {
+      grid-area: 1 / 2 / -1 / 3;
+      margin: 0;
+    }
+    #start-screen > :not(.field, .send-choice) {
+      width: auto;
+    }
+    #start-screen > .brand {
+      grid-area: 1 / 1;
+      margin: 2rem var(--side) 0;
+    }
+    #start-screen > .intro {
+      grid-area: 2 / 1;
+      align-self: center;
+      margin: 0 var(--side);
+    }
+    #start-screen .mosaic {
+      --thin: left;
+    }
+    #done .mosaic {
+      --thin: right;
+    }
+    #start-screen h1 {
+      margin-left: -0.04em;
+      font-size: clamp(2.5rem, min(4.7vw, 8.5vh), 5rem);
+      line-height: 1.04;
+      letter-spacing: -0.04em;
+    }
+    .intro p {
+      max-width: 28rem;
+      margin-top: 1.5rem;
+      font-size: 1.1875rem;
+    }
+    #start-screen > .receive-choice {
+      display: flex;
+      grid-area: 3 / 1;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      margin: 0 var(--side) 2.5rem;
+      padding-top: 1.5rem;
+      border-top: 1px solid var(--line);
+      color: var(--soft);
+    }
+    .receive-choice strong {
+      color: var(--ink);
+      font-size: 1.0625rem;
+    }
+    .receive-choice .button {
+      width: auto;
+      border-color: var(--edge);
+      color: var(--ink);
+      background: var(--white);
+    }
+    #start-screen > .send-choice {
+      display: flex;
+      position: relative;
+      flex-direction: column;
+      place-self: center;
+      align-items: center;
+      width: min(100% - 3rem, 21rem);
+      padding: 1.75rem;
+      border-radius: 1.25rem;
+      color: var(--soft);
+      text-align: center;
+    }
+    [data-dragging] .send-choice {
+      outline: 0.1875rem solid var(--ink);
+    }
+    .send-choice > .icon {
+      color: var(--ink);
+    }
+    .send-choice p {
+      margin: 1.125rem 0 1.5rem;
+    }
+    .send-choice strong {
+      color: var(--ink);
+      font-size: 1.375rem;
+      letter-spacing: -0.015em;
+    }
+    .send-choice .button,
+    .send-choice .button:hover:enabled {
+      border-color: var(--ink);
+      color: var(--white);
+      background: var(--ink);
+    }
+
+    form {
+      flex: 1.25 1 0;
+      gap: 1.75rem;
+      min-width: 0;
+      padding: 1.5rem var(--side) 2.5rem;
+    }
+    form > :not(.back) {
+      width: min(100%, 40rem);
+      margin: 0 auto 0 0;
+    }
+    form > .what {
+      margin-top: auto;
+    }
+    form > .go {
+      margin-bottom: auto;
+    }
+    .what h2 {
+      margin: 0 0 1.75rem;
+    }
+    aside {
+      display: grid;
+      position: relative;
+      flex: 1.1 1 0;
+      grid-template: auto auto auto minmax(0, 1fr) / minmax(0, 1fr) auto;
+      align-content: center;
+      column-gap: clamp(1.25rem, 2.5vw, 3rem);
+      min-width: 0;
+      height: 100dvh;
+      padding: max(2.5rem, 50dvh - 19rem) clamp(2.5rem, 30vw - 16.5rem, 8rem) max(2.5rem, 50dvh - 19rem) 0;
+    }
+    aside > .mosaic {
+      --thin: left;
+      position: absolute;
+      inset: 0 0 0 auto;
+      width: 72%;
+    }
+    aside > h3,
+    aside > ol {
+      grid-column: 1;
+    }
+    h3 {
+      position: relative;
+      min-height: 2.75rem;
+      padding-bottom: 0.75rem;
+      font-size: 1.25rem;
+      letter-spacing: -0.015em;
+    }
+    ol {
+      display: grid;
+      position: relative;
+      grid-row: 2 / 5;
+      grid-template-rows: subgrid;
+      padding: 0;
+      font-size: 1.0625rem;
+      line-height: 1.4;
+      list-style: none;
+      counter-reset: step;
+    }
+    li {
+      display: flex;
+      align-items: baseline;
+      align-self: start;
+      gap: 0.75rem;
+      padding-bottom: 1.25rem;
+      counter-increment: step;
+      text-wrap: pretty;
+    }
+    li::before {
+      content: counter(step);
+      flex: none;
+      width: 1.625rem;
+      height: 1.625rem;
+      border-radius: 0.375rem;
+      color: var(--white);
+      background: var(--ink);
+      font-size: 0.875rem;
+      font-weight: 500;
+      line-height: 1.625rem;
+      text-align: center;
+    }
+    #send:has([data-icon='check']) li:nth-child(-n + 2) {
+      color: var(--soft);
+    }
+    #send:has([data-icon='check']) li:nth-child(-n + 2)::before {
+      content: '✓' / 'Done';
+      background: var(--good);
+    }
+    .phone {
+      display: grid;
+      position: relative;
+      grid-area: 1 / 2 / 5 / 3;
+      grid-template-rows: subgrid;
+      width: clamp(13.5rem, 20vw, 18rem);
+      padding: 0 0.875rem 0.875rem;
+      border: 0.5rem solid var(--ink);
+      border-radius: 2.25rem;
+      background: var(--white);
+      font-weight: 500;
+    }
+    .phone::before {
+      content: '';
+      justify-self: center;
+      width: 4.5rem;
+      height: 1.125rem;
+      margin-top: 0.5rem;
+      border-radius: 1rem;
+      background: var(--ink);
+    }
+    .phone .brand {
+      min-height: 3.5rem;
+      align-items: start;
+      gap: 0.375rem;
+      font-size: 0.9375rem;
+    }
+    .phone .brand svg {
+      width: 1.125rem;
+      height: 1.375rem;
+    }
+    .phone .chips {
+      gap: 0.375rem;
+      margin: 0.5rem 0 1.25rem;
+    }
+    .phone .chips span {
+      height: 3rem;
+      border-radius: 0.5625rem;
+      font-size: 1.125rem;
+    }
+    .phone img {
+      width: 100%;
+      height: 100%;
+      min-height: 0;
+      border-radius: 0.875rem 0.875rem 1.125rem 1.125rem;
+      object-fit: cover;
+    }
+
+    @media (max-width: 62rem) {
+      aside {
+        flex: 0 0 17rem;
+        grid-template-columns: 1fr;
+        padding: 6.5rem 2.5rem 2.5rem 0;
+      }
+      aside > .mosaic,
+      .phone {
+        display: none;
+      }
+    }
+
+    main > :is(#playing, #stopped) {
+      flex-direction: column;
+    }
+    .controls {
+      gap: 2rem;
+      min-height: 5.5rem;
+      padding: 0.75rem clamp(1.25rem, 3vw, 2.25rem) 1rem;
+    }
+    .controls strong {
+      font-size: 1.0625rem;
+    }
+    .controls .button {
+      min-width: 10rem;
+    }
+    @media (min-aspect-ratio: 5/4) {
+      main > :is(#playing, #stopped) {
+        flex-direction: row-reverse;
+      }
+      :is(#playing, #stopped) .field {
+        flex: 0 1 max(62%, 100dvh + 5rem);
+      }
+      :is(#playing, #stopped) .mosaic {
+        --thin: left;
+      }
+      #playing h2 {
+        display: revert;
+      }
+      #pattern-area {
+        inset: 2.5rem;
+      }
+      .controls {
+        flex: 1 0 17rem;
+        flex-direction: column;
+        align-items: flex-start;
+        justify-content: center;
+        gap: 1.75rem;
+        padding: 2.5rem var(--side);
+      }
+      .controls p {
+        text-wrap: balance;
+      }
+      #stopped .controls {
+        align-items: flex-start;
+        width: auto;
+        margin: 0;
+      }
+      #stopped .actions {
+        width: min(100%, 18rem);
+        margin: 0;
+      }
+      #stopped .text {
+        align-self: flex-start;
+        padding: 0;
+      }
+    }
+    #playing-name {
+      display: inline-block;
+      max-width: 24rem;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      vertical-align: bottom;
+      white-space: nowrap;
+    }
+
+    .side {
+      flex: 1 1 0;
+      padding: 1.5rem var(--side) 2.5rem;
+    }
+    #receive-title {
+      margin-top: auto;
+    }
+    #receive-text {
+      margin: 0.5rem 0 1.75rem;
+    }
+    #code-panel,
+    #progress-panel {
+      width: 100%;
+      max-width: 34rem;
+      margin-bottom: auto;
+    }
+    .chips span {
+      height: 4.75rem;
+      font-size: clamp(1.25rem, 2.6vw, 2rem);
+    }
+    #code-private {
+      margin-top: 1.25rem;
+    }
+    #progress-panel {
+      flex: none;
+      max-width: min(34rem, 100dvh - 16rem);
+      aspect-ratio: 1;
+    }
+    .view {
+      flex: 1.45 1 0;
+      flex-direction: column-reverse;
+      justify-content: center;
+      gap: 1rem;
+      margin: 0;
+      padding: 2rem clamp(1.25rem, 3vw, 2.25rem);
+      background: var(--ink);
+    }
+    #hint[data-icon='camera'] {
+      background: var(--white);
+    }
+    #camera-frame {
+      width: min(100%, (100dvh - 9rem) * 16 / 9);
+      aspect-ratio: 16 / 9;
+      background: #294048;
+    }
+    #camera {
+      object-fit: contain;
+    }
+
+    #done > .field {
+      flex: 1.1 1 0;
+      max-height: none;
+    }
+    .words {
+      flex: 1 1 0;
+      justify-content: center;
+      min-width: 0;
+      padding: 2.5rem var(--side);
+    }
+    .words > * {
+      width: min(100%, 30rem);
+    }
+    .words h2 {
+      font-size: 3rem;
+    }
+    .actions {
+      margin-top: 1rem;
+    }
+    .words .text {
+      width: auto;
+      align-self: flex-start;
+      padding: 0;
+    }
+  }
+</style>
