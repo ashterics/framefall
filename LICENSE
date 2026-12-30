@@ -36,8 +36,8 @@ Copyright (c) 2026 ashteric (https://ashteric.com). All rights reserved.
    - What GitHub's Terms of Service let other GitHub users do with a public
      repository on GitHub, such as viewing and forking it. A fork gives you no
      further rights to Framefall.
-   - Software and fonts made by others. They keep their own licenses. The Onest
-     font is under the SIL Open Font License; see src/assets/onest-licence.txt.
+   - Software and fonts made by others. They keep their own licenses, which are
+     in public/licenses.txt.
 
 5. Other terms
 
